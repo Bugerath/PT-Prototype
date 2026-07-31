@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProgressTeaching Prototype</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #e8e8e8; color: #333; }
+
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 190px; min-width: 190px;
+    background: #37505c;
+    color: #fff;
+    display: flex; flex-direction: column;
+  }
+  .sidebar-header {
+    padding: 12px 14px;
+    font-size: 13px; font-weight: 600;
+    background: rgba(0,0,0,.15);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .hamburger {
+    width: 32px; height: 32px; border-radius: 4px;
+    background: #3db8a2; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .hamburger span { display: block; width: 18px; height: 2px; background: #fff; position: relative; }
+  .hamburger span::before, .hamburger span::after {
+    content: ''; position: absolute; width: 18px; height: 2px; background: #fff; left: 0;
+  }
+  .hamburger span::before { top: -5px; }
+  .hamburger span::after { top: 5px; }
+
+  .nav-items { list-style: none; padding: 8px 0; flex: 1; }
+  .nav-items li {
+    padding: 10px 18px; font-size: 13.5px; cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
+    color: rgba(255,255,255,.85); transition: background .15s;
+  }
+  .nav-items li:hover { background: rgba(255,255,255,.08); }
+  .nav-items li .icon { width: 18px; text-align: center; font-size: 14px; opacity: .7; }
+
+  .nav-items li.active {
+    background: #3db8a2; color: #fff; font-weight: 500;
+    border-radius: 0;
+  }
+  .nav-items li.active .icon { opacity: 1; }
+  .nav-items li.selected {
+    background: rgba(255,255,255,.12); color: #fff; font-weight: 500;
+  }
+
+  /* Top bar */
+  .topbar {
+    height: 44px; background: #37505c; display: flex; align-items: center;
+    gap: 12px; padding: 0 16px;
+  }
+  .search-box {
+    background: #fff; border: 1px solid #ccc; border-radius: 3px;
+    padding: 5px 10px; font-size: 13px; width: 200px; color: #888;
+  }
+  .logout { font-size: 13px; color: rgba(255,255,255,.7); cursor: pointer; margin-left: 8px; display: flex; align-items: center; gap: 4px; }
+  .logout svg { width: 14px; height: 14px; fill: rgba(255,255,255,.7); }
+
+  /* Main content */
+  .main { flex: 1; display: flex; flex-direction: column; }
+  .content { flex: 1; background: #e8e8e8; position: relative; }
+
+  /* Empty state */
+  #empty-state { width: 100%; height: 100%; }
+
+  /* Observation loaded state */
+  #observation-view { display: none; padding: 24px 28px; }
+  #observation-view h1 { font-size: 22px; font-weight: 400; margin-bottom: 18px; color: #333; }
+
+  .obs-layout { display: flex; gap: 20px; }
+  .obs-left { width: 140px; display: flex; flex-direction: column; gap: 10px; }
+  .obs-right { flex: 1; }
+
+  .btn-save, .btn-publish, .btn-delete {
+    border: none; color: #fff; padding: 9px 28px; border-radius: 4px;
+    font-size: 14px; cursor: pointer; width: 110px; text-align: center;
+  }
+  .btn-save { background: #3db8a2; }
+  .btn-publish { background: #e8903e; }
+  .btn-delete { background: #e05d5d; }
+
+  .obs-meta { font-size: 13px; color: #555; margin-top: 8px; line-height: 1.6; }
+
+  .obs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .obs-card { background: #fff; border: 1px solid #ddd; border-radius: 3px; padding: 14px 16px; }
+  .obs-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 10px; color: #333; }
+  .obs-card ul { padding-left: 18px; font-size: 13px; line-height: 1.7; color: #444; }
+
+  .matrix-section h3 { font-size: 14px; font-weight: 600; margin-bottom: 0; color: #333; }
+  .matrix-card {
+    background: #fff; border: 1px solid #ddd; border-radius: 3px;
+    margin-bottom: 16px; cursor: pointer; user-select: none;
+  }
+  .matrix-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 18px;
+  }
+  .matrix-chevron {
+    font-size: 12px; color: #888; transition: transform .2s;
+  }
+  .matrix-chevron.open { transform: rotate(90deg); }
+  .matrix-body {
+    display: none; padding: 0 18px 16px;
+  }
+  .matrix-body.open { display: block; }
+  .matrix-table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+  }
+  .matrix-table th, .matrix-table td {
+    border: 1px solid #ddd; padding: 10px 12px; text-align: center;
+  }
+  .matrix-table th { font-weight: 600; font-size: 12px; }
+  .matrix-table .grade-col { min-width: 100px; }
+  .matrix-table .row-label { text-align: left; font-weight: 500; background: #fafafa; }
+  .matrix-table td:not(.row-label) { min-height: 40px; }
+  .matrix-table .cell-text { text-align: left; font-size: 12px; line-height: 1.5; color: #444; vertical-align: top; }
+  .strand-card {
+    background: #fff; border: 1px solid #ddd; border-radius: 3px;
+    padding: 16px 18px;
+  }
+  .behaviour-section { }
+  .behaviour-section h4 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .rating-pills { display: flex; gap: 6px; margin-bottom: 10px; }
+  .pill {
+    padding: 5px 14px; border-radius: 3px; font-size: 12px; cursor: pointer;
+    border: 1px solid #ccc; color: #444; background: #fff;
+  }
+  .pill[data-grade="developing"] { background: #FFF3C9; border-color: #e8d890; }
+  .pill[data-grade="effective"] { background: #E8F6D3; border-color: #c5dea8; }
+  .pill[data-grade="expert"] { background: #D2F2F1; border-color: #a8d8d6; }
+  .pill.selected { font-weight: 600; box-shadow: 0 0 0 2px #37505c; }
+
+  .text-area {
+    width: 100%; min-height: 80px; border: 1px solid #ccc; border-radius: 3px;
+    padding: 8px 10px; font-size: 13px; font-family: inherit; outline: none;
+    overflow-y: auto; background: #fff;
+  }
+  .text-area:focus { border-color: #3db8a2; }
+  .text-area:empty::before {
+    content: attr(data-placeholder); color: #999; pointer-events: none;
+  }
+  .text-area ul { margin: 0; padding-left: 20px; }
+  .text-area li { margin: 2px 0; }
+  .text-toolbar { display: flex; gap: 4px; margin-bottom: 4px; }
+  .text-toolbar button {
+    width: 26px; height: 26px; border: 1px solid #ccc; background: #fff;
+    border-radius: 2px; cursor: pointer; font-size: 12px;
+  }
+
+  .prompt-questions { margin-top: 14px; padding-left: 18px; font-size: 12.5px; color: #555; line-height: 1.8; }
+
+  /* Modal overlay */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.4); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: #fff; border-radius: 6px; padding: 28px 32px;
+    width: 380px; box-shadow: 0 8px 30px rgba(0,0,0,.25);
+  }
+  .modal h2 { font-size: 17px; font-weight: 600; margin-bottom: 20px; color: #333; }
+
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 5px; color: #444; }
+  .field select {
+    width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px;
+    font-size: 13.5px; font-family: inherit; background: #fff; color: #333;
+    appearance: auto;
+  }
+  .field select:disabled { background: #f5f5f5; color: #999; }
+
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+  .modal-cancel {
+    padding: 8px 18px; border: 1px solid #ccc; border-radius: 4px;
+    background: #fff; font-size: 13px; cursor: pointer; color: #555;
+  }
+  .modal-start {
+    padding: 8px 22px; border: none; border-radius: 4px;
+    background: #3db8a2; color: #fff; font-size: 13px; font-weight: 500;
+    cursor: pointer;
+  }
+  .modal-start:disabled { opacity: .45; cursor: default; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: #333; color: #fff; padding: 12px 22px; border-radius: 6px;
+    font-size: 13.5px; z-index: 200; opacity: 0; transition: all .3s ease;
+    pointer-events: none; white-space: nowrap;
+  }
+  .toast.clickable { pointer-events: auto; cursor: pointer; }
+  .toast.clickable:hover { background: #444; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Confirm modal */
+  .confirm-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.4); z-index: 150;
+    align-items: center; justify-content: center;
+  }
+  .confirm-overlay.open { display: flex; }
+  .confirm-box {
+    background: #fff; border-radius: 6px; padding: 24px 28px;
+    width: 320px; box-shadow: 0 8px 30px rgba(0,0,0,.25); text-align: center;
+  }
+  .confirm-box p { font-size: 15px; margin-bottom: 20px; color: #333; }
+  .confirm-actions { display: flex; justify-content: center; gap: 10px; }
+  .confirm-no {
+    padding: 8px 18px; border: 1px solid #ccc; border-radius: 4px;
+    background: #fff; font-size: 13px; cursor: pointer; color: #555;
+  }
+  .confirm-yes {
+    padding: 8px 22px; border: none; border-radius: 4px;
+    color: #fff; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .confirm-yes.danger { background: #e05d5d; }
+  .confirm-yes.publish { background: #e8903e; }
+
+  /* Analysis page */
+  .analysis-tabs { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 2px solid #ddd; }
+  .tab {
+    padding: 10px 20px; font-size: 14px; border: none; background: none;
+    cursor: pointer; color: #666; border-bottom: 2px solid transparent;
+    margin-bottom: -2px; font-family: inherit;
+  }
+  .tab.active { color: #333; border-bottom-color: #333; font-weight: 500; }
+
+  .analysis-filters { display: flex; gap: 12px; margin-bottom: 24px; }
+  .filter-select {
+    padding: 8px 14px; border: 1px solid #ccc; border-radius: 4px;
+    font-size: 13px; font-family: inherit; background: #fff; color: #555;
+    min-width: 140px; appearance: auto;
+  }
+  .filter-search {
+    display: flex; align-items: center; border: 1px solid #ccc;
+    border-radius: 4px; overflow: hidden; background: #fff;
+  }
+  .filter-input {
+    padding: 8px 12px; border: none; font-size: 13px; font-family: inherit;
+    outline: none; width: 130px; color: #555;
+  }
+  .filter-icon {
+    padding: 0 10px; font-size: 13px; color: #888; cursor: pointer;
+    border-left: 1px solid #ccc; display: flex; align-items: center; height: 100%;
+  }
+
+  .chart-card {
+    background: #fff; border: 1px solid #ddd; border-radius: 4px;
+    padding: 24px 28px;
+  }
+  .chart-container { display: flex; flex-direction: column; gap: 14px; }
+  .chart-row { display: flex; align-items: center; gap: 14px; }
+  .chart-label { width: 160px; text-align: right; font-size: 13px; color: #333; flex-shrink: 0; }
+  .chart-bar-track { flex: 1; height: 32px; display: flex; border-radius: 2px; overflow: hidden; }
+  .chart-seg { height: 100%; }
+
+  .chart-legend {
+    display: flex; justify-content: center; gap: 28px; margin-top: 24px;
+    font-size: 13px; color: #555;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-swatch { width: 20px; height: 14px; border-radius: 2px; border: 1px solid #ddd; }
+
+  /* Observations table */
+  .obs-table-card {
+    background: #fff; border: 1px solid #ddd; border-radius: 4px;
+    padding: 20px 24px; margin-top: 20px;
+  }
+  .obs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .obs-table th {
+    text-align: left; padding: 8px 10px; border-bottom: 2px solid #ddd;
+    font-weight: 600; color: #444; font-size: 12px; white-space: nowrap;
+  }
+  .obs-table td {
+    padding: 10px 10px; border-bottom: 1px solid #eee; color: #444;
+    vertical-align: middle;
+  }
+  .obs-table tr:last-child td { border-bottom: none; }
+  .obs-table tr:hover td { background: #f9f9f9; }
+  .obs-table td:last-child { text-align: center; }
+  .grade-badge {
+    display: inline-block; width: 28px; height: 18px; border-radius: 3px;
+    position: relative; cursor: default;
+  }
+  .grade-badge::after {
+    content: attr(data-tip);
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: #333; color: #fff; font-size: 11px; font-weight: 500;
+    padding: 4px 10px; border-radius: 4px; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity .15s;
+  }
+  .grade-badge::before {
+    content: ''; position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%);
+    border: 4px solid transparent; border-top-color: #333;
+    opacity: 0; pointer-events: none; transition: opacity .15s;
+  }
+  .grade-badge:hover::after, .grade-badge:hover::before { opacity: 1; }
+  .grade-badge.developing { background: #FFF3C9; color: #7a6a1e; }
+  .grade-badge.effective { background: #E8F6D3; color: #3d6b1e; }
+  .grade-badge.expert { background: #D2F2F1; color: #1e6b66; }
+  .grade-badge.na { background: #f0f0f0; color: #999; }
+  .view-btn {
+    background: none; border: none; cursor: pointer; padding: 4px 8px;
+    color: #666; font-size: 16px; border-radius: 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .view-btn:hover { background: #eee; color: #333; }
+
+  .pagination {
+    display: flex; justify-content: center; align-items: center; gap: 4px;
+    margin-top: 16px; padding-top: 12px; border-top: 1px solid #eee;
+  }
+  .page-btn {
+    width: 32px; height: 32px; border: 1px solid #ddd; border-radius: 4px;
+    background: #fff; cursor: pointer; font-size: 13px; color: #555;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .page-btn:hover { background: #f5f5f5; }
+  .page-btn.active { background: #37505c; color: #fff; border-color: #37505c; }
+  .page-btn:disabled { opacity: .4; cursor: default; }
+  .page-btn:disabled:hover { background: #fff; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div class="sidebar-header">
+      Ms Leanne Richardson (LR)
+    </div>
+    <ul class="nav-items">
+      <li id="nav-dashboard"><span class="icon">⊞</span> Dashboard</li>
+      <li id="nav-analysis"><span class="icon">✎</span> Teaching & Learning</li>
+      <li class="active" id="start-obs-btn"><span class="icon">⊙</span> Start Observation</li>
+    </ul>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="hamburger"><span></span></button>
+      <input class="search-box" type="text" value="Search for something..." readonly>
+      <span class="logout">↪ Logout</span>
+    </div>
+
+    <div class="content">
+      <div id="empty-state"></div>
+
+      <div id="analysis-view" style="display:none; padding: 24px 28px;">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
+          <div style="width:40px;height:40px;border-radius:50%;background:#e8903e;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:14px;">LR</div>
+          <h1 style="font-size:20px;font-weight:400;margin:0;color:#333;">ProgressTeaching: Observation Analysis</h1>
+        </div>
+
+        <div class="analysis-filters">
+          <select class="filter-select" id="filter-subject"><option value="">All Subjects</option><option value="Maths">Maths</option><option value="Science">Science</option><option value="English">English</option><option value="History">History</option></select>
+          <select class="filter-select" id="filter-year"><option value="">All Year Groups</option><option value="Y7">Y7</option><option value="Y8">Y8</option><option value="Y9">Y9</option><option value="Y10">Y10</option><option value="Y11">Y11</option></select>
+          <select class="filter-select" id="filter-type"><option value="">All Observation Types</option><option value="Learning Walk">Learning Walk</option><option value="Book Look">Book Look</option></select>
+          <select class="filter-select" id="filter-teacher"><option value="">All Teachers</option><option value="Mr D. Ahmed">Mr D. Ahmed</option><option value="Ms R. Clarke">Ms R. Clarke</option><option value="Mrs J. Okonkwo">Mrs J. Okonkwo</option><option value="Mr P. Singh">Mr P. Singh</option></select>
+        </div>
+
+        <div class="chart-card">
+          <h2 style="font-size:18px;font-weight:400;margin:0 0 20px;color:#333;">School Performance by Teaching Strand</h2>
+          <div class="chart-container" id="chart-container"></div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:#FFF3C9;"></span> Developing</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#E8F6D3;"></span> Effective</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#D2F2F1;"></span> Expert</span>
+          </div>
+          <div id="chart-count" style="text-align:center;margin-top:10px;font-size:12px;color:#888;"></div>
+        </div>
+
+        <div class="obs-table-card">
+          <h2 style="font-size:16px;font-weight:500;margin:0 0 14px;color:#333;">Observations</h2>
+          <table class="obs-table" id="obs-table">
+            <thead>
+              <tr>
+                <th>Teacher</th>
+                <th>Observer</th>
+                <th>Subject</th>
+                <th>Year Group</th>
+                <th>Behaviour</th>
+                <th>Questioning</th>
+                <th>Marking &amp; Feedback</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="obs-table-body"></tbody>
+          </table>
+          <div class="pagination" id="pagination"></div>
+        </div>
+      </div>
+
+      <div id="observation-view">
+        <h1 id="obs-title">Learning Walk</h1>
+        <div class="obs-layout">
+          <div class="obs-left">
+            <button class="btn-save">Save</button>
+            <button class="btn-publish">Publish</button>
+            <button class="btn-delete">Delete</button>
+            <div class="obs-meta">
+              <div>Class: <span id="obs-class-label">11/Sc3</span></div>
+              <div>Year group: <span id="obs-year-label">Y11</span></div>
+            </div>
+          </div>
+          <div class="obs-right">
+            <div class="obs-grid">
+              <div class="obs-card">
+                <h3>Area of Strength</h3>
+                <ul>
+                  <li>Marking to develop KS5 independence</li>
+                  <li>Probing each student to further challenge</li>
+                  <li>Good differentiation that involved literacy support</li>
+                </ul>
+              </div>
+              <div class="obs-card">
+                <h3>Action Steps</h3>
+                <ul>
+                  <li>Writing, frame, or method to support pupils</li>
+                  <li>Explicitly use and embed key scientific terminology</li>
+                  <li>Increase pace of the lesson by modeling a question limit</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="matrix-section">
+              <div class="matrix-card" id="matrix-card" onclick="toggleMatrix()">
+                <div class="matrix-header">
+                  <h3>Matrix</h3>
+                  <span class="matrix-chevron" id="matrix-chevron">▶</span>
+                </div>
+                <div class="matrix-body" id="matrix-body">
+                  <table class="matrix-table">
+                    <thead>
+                      <tr>
+                        <th></th>
+                        <th class="grade-col" style="background:#FFF3C9;">Developing</th>
+                        <th class="grade-col" style="background:#E8F6D3;">Effective</th>
+                        <th class="grade-col" style="background:#D2F2F1;">Expert</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="row-label">Behaviour</td>
+                        <td class="cell-text">Lack of consistent behaviour for learning techniques used in lessons such as praise/warnings.</td>
+                        <td class="cell-text">There is evidence that most pupils are engaged in lessons and behaving well. Praise and clear sanctions being set in lessons.</td>
+                        <td class="cell-text">Pupils are engaged in lessons and behaviour for learning is rewarded for good behaviour, any challenges are dealt with effectively.</td>
+                      </tr>
+                      <tr>
+                        <td class="row-label">Questioning</td>
+                        <td class="cell-text">There is limited evidence of questioning taking place and a lack of targeted questioning to challenge.</td>
+                        <td class="cell-text">Some targeted questioning is used in lessons, which deepens the knowledge of and challenges most learners.</td>
+                        <td class="cell-text">A range of questioning is being used to deepen pupils' learning. Questioning techniques ensure all learners are active during discussions.</td>
+                      </tr>
+                      <tr>
+                        <td class="row-label">Marking &amp; Feedback</td>
+                        <td class="cell-text">There is limited evidence of marking or feedback in books, and little consistency in how it is applied across lessons.</td>
+                        <td class="cell-text">Feedback identifies errors or areas for improvement, and there is some evidence of pupils responding to feedback given.</td>
+                        <td class="cell-text">Feedback is specific and actionable, and there is clear evidence that pupils act on it to make progress, as shown through improved work over time.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="strand-card">
+                <div class="behaviour-section">
+                  <h4 id="strand-heading">Behaviour</h4>
+                  <div class="rating-pills">
+                    <span class="pill" data-grade="developing">Developing</span>
+                    <span class="pill selected" data-grade="effective">Effective</span>
+                    <span class="pill" data-grade="expert">Expert</span>
+                  </div>
+                  <div class="text-toolbar">
+                    <button onmousedown="event.preventDefault()" onclick="applyFormat('bold', 'rich-editor')"><b>B</b></button>
+                    <button onmousedown="event.preventDefault()" onclick="applyFormat('italic', 'rich-editor')"><i>I</i></button>
+                    <button onmousedown="event.preventDefault()" onclick="applyFormat('underline', 'rich-editor')"><u>U</u></button>
+                    <button id="bullet-btn" onmousedown="event.preventDefault()" onclick="toggleBulletMode('rich-editor')" style="display:flex;align-items:center;justify-content:center"><svg width="14" height="12" viewBox="0 0 14 12"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="6" r="1.5"/><rect x="5" y="5" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="10" r="1.5"/><rect x="5" y="9" width="9" height="2" rx="0.5"/></svg></button>
+                  </div>
+                  <div class="text-area" id="rich-editor" contenteditable="true" role="textbox" data-placeholder="Add notes..."></div>
+                </div>
+                <ul class="prompt-questions" id="prompt-questions">
+                  <li>Are pupils engaged, focused, and on task for the majority of the lesson?</li>
+                  <li>Does the teacher address low-level disruption quickly and consistently, without interrupting the flow of learning?</li>
+                  <li>Are classroom routines and expectations clearly established and understood by pupils?</li>
+                  <li>Does the culture of the classroom reflect the wider school's behaviour policy and values?</li>
+                </ul>
+              </div>
+
+              <div class="strand-card" id="questioning-card" style="display:none; margin-top: 16px;">
+                <div class="behaviour-section">
+                  <h4>Questioning</h4>
+                  <div class="rating-pills">
+                    <span class="pill" data-grade="developing">Developing</span>
+                    <span class="pill" data-grade="effective">Effective</span>
+                    <span class="pill" data-grade="expert">Expert</span>
+                  </div>
+                  <div class="text-toolbar">
+                    <button onmousedown="event.preventDefault()" onclick="applyFormat('bold', 'rich-editor-q')"><b>B</b></button>
+                    <button onmousedown="event.preventDefault()" onclick="applyFormat('italic', 'rich-editor-q')"><i>I</i></button>
+                    <button onmousedown="event.preventDefault()" onclick="applyFormat('underline', 'rich-editor-q')"><u>U</u></button>
+                    <button onmousedown="event.preventDefault()" onclick="toggleBulletMode('rich-editor-q')" style="display:flex;align-items:center;justify-content:center"><svg width="14" height="12" viewBox="0 0 14 12"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="6" r="1.5"/><rect x="5" y="5" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="10" r="1.5"/><rect x="5" y="9" width="9" height="2" rx="0.5"/></svg></button>
+                  </div>
+                  <div class="text-area" id="rich-editor-q" contenteditable="true" role="textbox" data-placeholder="Add notes..."></div>
+                </div>
+                <ul class="prompt-questions">
+                  <li>Is questioning distributed across the class, or directed only at confident or willing participants?</li>
+                  <li>Are questions used to probe and deepen understanding, or primarily to check recall?</li>
+                  <li>Does the teacher adapt their questioning in response to pupil answers, using follow-up questions to push thinking further?</li>
+                  <li>Are questioning techniques such as cold calling, or wait time being used to keep all learners actively engaged?</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2>Start Observation</h2>
+
+    <div class="field">
+      <label for="teacher-select">Teacher</label>
+      <select id="teacher-select">
+        <option value="">Select a teacher…</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="class-select">Class</label>
+      <select id="class-select" disabled>
+        <option value="">Select a class…</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="type-select">Observation Type</label>
+      <select id="type-select">
+        <option value="">Select type…</option>
+        <option value="Book Look">Book Look</option>
+        <option value="Learning Walk">Learning Walk</option>
+      </select>
+    </div>
+
+    <div class="modal-actions">
+      <button class="modal-cancel" id="modal-cancel">Cancel</button>
+      <button class="modal-start" id="modal-go" disabled>Start</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Confirm modal -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <p id="confirm-msg">Are you sure?</p>
+    <div class="confirm-actions">
+      <button class="confirm-no" id="confirm-no">Cancel</button>
+      <button class="confirm-yes" id="confirm-yes">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Sample data: teachers -> classes (filtered, date-ordered)
+  const teacherData = {
+    "Mr D. Ahmed – Maths": [
+      { label: "11/Ma2 – Mon 3 Feb", value: "11/Ma2", year: "Y11" },
+      { label: "11/Ma2 – Wed 5 Feb", value: "11/Ma2", year: "Y11" },
+      { label: "9/Ma1 – Thu 6 Feb", value: "9/Ma1", year: "Y9" },
+    ],
+    "Ms R. Clarke – Science": [
+      { label: "11/Sc3 – Tue 4 Feb", value: "11/Sc3", year: "Y11" },
+      { label: "10/Sc1 – Wed 5 Feb", value: "10/Sc1", year: "Y10" },
+      { label: "11/Sc3 – Fri 7 Feb", value: "11/Sc3", year: "Y11" },
+    ],
+    "Mrs J. Okonkwo – English": [
+      { label: "8/En2 – Mon 3 Feb", value: "8/En2", year: "Y8" },
+      { label: "10/En1 – Tue 4 Feb", value: "10/En1", year: "Y10" },
+      { label: "8/En2 – Thu 6 Feb", value: "8/En2", year: "Y8" },
+    ],
+    "Mr P. Singh – History": [
+      { label: "9/Hi1 – Mon 3 Feb", value: "9/Hi1", year: "Y9" },
+      { label: "7/Hi2 – Wed 5 Feb", value: "7/Hi2", year: "Y7" },
+    ]
+  };
+
+  // Navigation
+  function showPage(page) {
+    document.getElementById('empty-state').style.display = page === 'dashboard' ? '' : 'none';
+    document.getElementById('observation-view').style.display = page === 'observation' ? 'block' : 'none';
+    document.getElementById('analysis-view').style.display = page === 'analysis' ? 'block' : 'none';
+
+    document.querySelectorAll('.nav-items li').forEach(li => li.classList.remove('selected'));
+    if (page === 'dashboard') document.getElementById('nav-dashboard').classList.add('selected');
+    else if (page === 'analysis') document.getElementById('nav-analysis').classList.add('selected');
+  }
+
+  document.getElementById('nav-dashboard').addEventListener('click', () => showPage('dashboard'));
+  document.getElementById('nav-analysis').addEventListener('click', () => showPage('analysis'));
+
+  const modal = document.getElementById('modal');
+  const teacherSel = document.getElementById('teacher-select');
+  const classSel = document.getElementById('class-select');
+  const typeSel = document.getElementById('type-select');
+  const goBtn = document.getElementById('modal-go');
+
+  // Populate teachers
+  Object.keys(teacherData).forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t; opt.textContent = t;
+    teacherSel.appendChild(opt);
+  });
+
+  // Open modal
+  document.getElementById('start-obs-btn').addEventListener('click', () => {
+    modal.classList.add('open');
+    teacherSel.value = ''; classSel.value = ''; typeSel.value = '';
+    classSel.disabled = true; goBtn.disabled = true;
+    classSel.innerHTML = '<option value="">Select a class…</option>';
+  });
+
+  // Cancel
+  document.getElementById('modal-cancel').addEventListener('click', () => {
+    modal.classList.remove('open');
+  });
+  modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+  // Teacher change -> populate classes
+  teacherSel.addEventListener('change', () => {
+    classSel.innerHTML = '<option value="">Select a class…</option>';
+    if (teacherSel.value) {
+      const classes = teacherData[teacherSel.value];
+      classes.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = JSON.stringify(c); opt.textContent = c.label;
+        classSel.appendChild(opt);
+      });
+      classSel.disabled = false;
+    } else {
+      classSel.disabled = true;
+    }
+    checkReady();
+  });
+
+  classSel.addEventListener('change', checkReady);
+  typeSel.addEventListener('change', checkReady);
+
+  function checkReady() {
+    goBtn.disabled = !(teacherSel.value && classSel.value && typeSel.value);
+  }
+
+  // Matrix expand/collapse
+  function toggleMatrix() {
+    document.getElementById('matrix-body').classList.toggle('open');
+    document.getElementById('matrix-chevron').classList.toggle('open');
+  }
+
+  // Rich text formatting
+  function applyFormat(cmd, editorId) {
+    const editor = document.getElementById(editorId || 'rich-editor');
+    editor.focus();
+    document.execCommand(cmd, false, null);
+  }
+
+  // Bullet mode
+  // Per-line bullet toggle — only affects current line or selected lines
+  function toggleBulletMode(editorId) {
+    const editor = document.getElementById(editorId || 'rich-editor');
+    editor.focus();
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+
+    // Find the block-level node the cursor is in
+    function getBlock(node) {
+      while (node && node !== editor) {
+        if (node.nodeName === 'LI' || node.nodeName === 'DIV' || node.nodeName === 'P') return node;
+        node = node.parentNode;
+      }
+      return null;
+    }
+
+    // Check if cursor is inside a LI — if so, unwrap that list item
+    let n = sel.anchorNode;
+    while (n && n !== editor) {
+      if (n.nodeName === 'LI') {
+        const ul = n.parentNode;
+        const div = document.createElement('div');
+        div.innerHTML = n.innerHTML || '<br>';
+        ul.insertAdjacentElement('afterend', div);
+        ul.removeChild(n);
+        if (ul.children.length === 0) ul.remove();
+        // Place cursor in the new div
+        const r = document.createRange();
+        r.selectNodeContents(div);
+        r.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        return;
+      }
+      n = n.parentNode;
+    }
+
+    // Not in a bullet — convert current line to a bullet
+    const block = getBlock(sel.anchorNode);
+    const ul = document.createElement('ul');
+    const li = document.createElement('li');
+
+    if (block && block !== editor) {
+      li.innerHTML = block.innerHTML || '<br>';
+      ul.appendChild(li);
+      block.replaceWith(ul);
+    } else {
+      // Cursor is at top level text node
+      const range = sel.getRangeAt(0);
+      li.innerHTML = '<br>';
+      ul.appendChild(li);
+      range.collapse(false);
+      range.insertNode(ul);
+    }
+
+    const r = document.createRange();
+    r.selectNodeContents(li);
+    r.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  // Handle Enter inside a bullet to create a new bullet; Enter on empty bullet exits list
+  function handleBulletEnter(e) {
+    if (e.key !== 'Enter') return;
+    const sel = window.getSelection();
+    let li = sel.anchorNode;
+    while (li && li.nodeName !== 'LI') li = li.parentNode;
+    if (!li) return;
+
+    e.preventDefault();
+
+    if (li.textContent.trim() === '') {
+      const ul = li.parentNode;
+      const div = document.createElement('div');
+      div.innerHTML = '<br>';
+      ul.insertAdjacentElement('afterend', div);
+      ul.removeChild(li);
+      if (ul.children.length === 0) ul.remove();
+      const r = document.createRange();
+      r.setStart(div, 0);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+      return;
+    }
+
+    const newLi = document.createElement('li');
+    newLi.appendChild(document.createElement('br'));
+    li.after(newLi);
+    const r = document.createRange();
+    r.setStart(newLi, 0);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+  document.getElementById('rich-editor').addEventListener('keydown', handleBulletEnter);
+  document.getElementById('rich-editor-q').addEventListener('keydown', handleBulletEnter);
+
+  // Toast helper
+  function showToast(msg, clickable) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = clickable ? 'toast clickable show' : 'toast show';
+    t.onclick = null;
+    if (!clickable) {
+      setTimeout(() => { t.className = 'toast'; }, 2500);
+    } else {
+      t.onclick = () => { t.className = 'toast'; showPage('analysis'); };
+      setTimeout(() => { t.className = 'toast'; }, 5000);
+    }
+  }
+
+  // Confirm helper
+  let confirmCb = null;
+  const confirmOverlay = document.getElementById('confirm-overlay');
+  document.getElementById('confirm-no').addEventListener('click', () => { confirmOverlay.classList.remove('open'); });
+  document.getElementById('confirm-yes').addEventListener('click', () => { confirmOverlay.classList.remove('open'); if (confirmCb) confirmCb(); });
+
+  function showConfirm(msg, btnClass, cb) {
+    document.getElementById('confirm-msg').textContent = msg;
+    const btn = document.getElementById('confirm-yes');
+    btn.className = 'confirm-yes ' + btnClass;
+    confirmCb = cb;
+    confirmOverlay.classList.add('open');
+  }
+
+  // Save
+  document.querySelector('.btn-save').addEventListener('click', () => { showToast('Observation saved'); });
+
+  // Delete
+  document.querySelector('.btn-delete').addEventListener('click', () => {
+    showConfirm('Are you sure you want to delete this observation?', 'danger', () => {
+      if (currentViewIdx !== null) {
+        observations.splice(currentViewIdx, 1);
+        currentViewIdx = null;
+        renderChart();
+      }
+      showPage('analysis');
+    });
+  });
+
+  // Publish
+  document.querySelector('.btn-publish').addEventListener('click', () => {
+    showConfirm('Are you sure you want to publish this observation?', 'publish', () => {
+      if (currentNewObs) {
+        // Read grades from the form
+        const mainPills = document.querySelector('#observation-view .strand-card:not(#questioning-card) .rating-pills');
+        const mainSelected = mainPills ? mainPills.querySelector('.pill.selected') : null;
+        const mainGrade = mainSelected ? mainSelected.textContent : null;
+
+        let qGrade = null;
+        if (currentNewObs.type === 'Learning Walk') {
+          const qPills = document.querySelector('#questioning-card .rating-pills');
+          const qSelected = qPills ? qPills.querySelector('.pill.selected') : null;
+          qGrade = qSelected ? qSelected.textContent : null;
+        }
+
+        // Read notes
+        const mainNotes = document.getElementById('rich-editor').innerText.trim() || null;
+        const qNotes = currentNewObs.type === 'Learning Walk'
+          ? (document.getElementById('rich-editor-q').innerText.trim() || null)
+          : null;
+
+        const newObs = {
+          teacher: currentNewObs.teacher,
+          observer: currentNewObs.observer,
+          subject: currentNewObs.subject,
+          year: currentNewObs.year,
+          cls: currentNewObs.cls,
+          type: currentNewObs.type,
+          behaviour: currentNewObs.type === 'Learning Walk' ? mainGrade : null,
+          questioning: qGrade,
+          marking: currentNewObs.type === 'Book Look' ? mainGrade : null,
+          behaviourNotes: currentNewObs.type === 'Learning Walk' ? mainNotes : null,
+          questioningNotes: qNotes,
+          markingNotes: currentNewObs.type === 'Book Look' ? mainNotes : null
+        };
+
+        observations.unshift(newObs);
+        currentNewObs = null;
+
+        // Re-render chart if analysis was previously rendered
+        renderChart();
+      }
+
+      showToast('Published — Click here to view analysis', true);
+    });
+  });
+
+  // Pill selection
+  document.querySelectorAll('.pill').forEach(p => {
+    p.addEventListener('click', () => {
+      p.closest('.rating-pills').querySelectorAll('.pill').forEach(x => x.classList.remove('selected'));
+      p.classList.add('selected');
+    });
+  });
+
+  const promptData = {
+    'Learning Walk': {
+      strand: 'Behaviour',
+      questions: [
+        'Are pupils engaged, focused, and on task for the majority of the lesson?',
+        'Does the teacher address low-level disruption quickly and consistently, without interrupting the flow of learning?',
+        'Are classroom routines and expectations clearly established and understood by pupils?',
+        'Does the culture of the classroom reflect the wider school\'s behaviour policy and values?'
+      ]
+    },
+    'Book Look': {
+      strand: 'Marking & Feedback',
+      questions: [
+        'Are targets and next steps specific, actionable, and linked to learning objectives?',
+        'Is there evidence that students have read, understood, and acted on written feedback?',
+        'Does the quality and frequency of marking reflect the school\'s marking policy?',
+        'Is feedback differentiated to meet the needs of individual students?',
+        'Are common misconceptions or errors identified and addressed in written comments?'
+      ]
+    }
+  };
+
+  // Toggle observation form buttons for new vs published observations
+  function setObsButtons(isPublished) {
+    document.querySelector('.btn-save').style.display = isPublished ? 'none' : '';
+    document.querySelector('.btn-publish').style.display = isPublished ? 'none' : '';
+  }
+
+  // Track current new observation context
+  let currentNewObs = null;
+
+  // Teacher -> subject mapping
+  const teacherSubjects = {
+    "Mr D. Ahmed – Maths": { name: "Mr D. Ahmed", subject: "Maths" },
+    "Ms R. Clarke – Science": { name: "Ms R. Clarke", subject: "Science" },
+    "Mrs J. Okonkwo – English": { name: "Mrs J. Okonkwo", subject: "English" },
+    "Mr P. Singh – History": { name: "Mr P. Singh", subject: "History" }
+  };
+
+  // Start observation
+  goBtn.addEventListener('click', () => {
+    const cls = JSON.parse(classSel.value);
+    const type = typeSel.value;
+    const teacherInfo = teacherSubjects[teacherSel.value];
+
+    document.getElementById('obs-title').textContent = type;
+    document.getElementById('obs-class-label').textContent = cls.value;
+    document.getElementById('obs-year-label').textContent = cls.year;
+
+    // Store context for publishing
+    currentNewObs = {
+      teacher: teacherInfo.name,
+      observer: 'Ms L. Richardson',
+      subject: teacherInfo.subject,
+      year: cls.year,
+      cls: cls.value,
+      type: type
+    };
+
+    // Clear editors and reset pills for new observation
+    document.getElementById('rich-editor').innerHTML = '';
+    if (document.getElementById('rich-editor-q')) document.getElementById('rich-editor-q').innerHTML = '';
+    document.querySelectorAll('#observation-view .strand-card .pill').forEach(p => p.classList.remove('selected'));
+
+    // New observations show all buttons
+    setObsButtons(false);
+
+    // Swap strand and prompts based on type
+    const pd = promptData[type];
+    document.getElementById('strand-heading').textContent = pd.strand;
+    const ul = document.getElementById('prompt-questions');
+    ul.innerHTML = pd.questions.map(q => '<li>' + q + '</li>').join('');
+
+    // Show/hide questioning card based on type
+    document.getElementById('questioning-card').style.display = type === 'Learning Walk' ? 'block' : 'none';
+
+    showPage('observation');
+    modal.classList.remove('open');
+  });
+
+  // ── Observation Database ──
+  const observations = [
+    // Mr D. Ahmed – Maths
+    { teacher: 'Mr D. Ahmed', observer: 'Ms L. Richardson', subject: 'Maths', year: 'Y11', cls: '11/Ma2', type: 'Learning Walk',
+      behaviour: 'Effective', questioning: 'Effective', marking: null,
+      behaviourNotes: 'Most pupils were engaged and on task throughout the lesson. Mr Ahmed used praise effectively and addressed a couple of low-level disruptions without breaking the flow of learning. Routines around starter activities are well established.',
+      questioningNotes: 'A mix of open and closed questions was used to check understanding across the class. Questions were directed at a range of pupils using a seating plan, not just volunteers. Some wait time was given, though this could be extended further.',
+      markingNotes: null },
+    { teacher: 'Mr D. Ahmed', observer: 'Ms L. Richardson', subject: 'Maths', year: 'Y11', cls: '11/Ma2', type: 'Learning Walk',
+      behaviour: 'Expert', questioning: 'Developing', marking: null,
+      behaviourNotes: 'Pupils were highly motivated throughout and took genuine ownership of their learning during the independent task. Behaviour management was almost invisible — expectations are clearly embedded. Pupils supported each other during paired work without prompting.',
+      questioningNotes: 'Questioning was limited in range and largely relied on recall-style questions directed at volunteers. There was little evidence of cold calling or targeted questioning to challenge specific learners. Wait time was minimal.',
+      markingNotes: null },
+    { teacher: 'Mr D. Ahmed', observer: 'Mr T. Barker', subject: 'Maths', year: 'Y9', cls: '9/Ma1', type: 'Book Look',
+      behaviour: null, questioning: null, marking: 'Effective',
+      behaviourNotes: null, questioningNotes: null,
+      markingNotes: 'Feedback in books identifies key errors and areas for improvement. There is evidence that pupils have responded to written feedback in green pen, particularly around algebraic manipulation. Marking frequency is broadly consistent with the school policy.' },
+    { teacher: 'Mr D. Ahmed', observer: 'Ms L. Richardson', subject: 'Maths', year: 'Y11', cls: '11/Ma2', type: 'Book Look',
+      behaviour: null, questioning: null, marking: 'Expert',
+      behaviourNotes: null, questioningNotes: null,
+      markingNotes: 'Feedback is highly specific and actionable — pupils are given clear next steps linked to exam criteria. There is strong evidence of pupils acting on feedback, with visible improvement in extended response quality over the term. Common misconceptions around graph transformations were identified and addressed through targeted written comments.' },
+    { teacher: 'Mr D. Ahmed', observer: 'Mr T. Barker', subject: 'Maths', year: 'Y9', cls: '9/Ma1', type: 'Learning Walk',
+      behaviour: 'Developing', questioning: 'Effective', marking: null,
+      behaviourNotes: 'There was a lack of consistent behaviour for learning techniques. Praise was used occasionally but not systematically, and low-level chatter persisted during the explanation phase. Warnings were issued but not always followed through.',
+      questioningNotes: 'Some targeted questioning was used effectively, particularly during the plenary. Questions were differentiated to an extent, with extension questions posed to higher-attaining pupils. Cold calling was used at points to keep the class engaged.',
+      markingNotes: null },
+    { teacher: 'Mr D. Ahmed', observer: 'Ms L. Richardson', subject: 'Maths', year: 'Y11', cls: '11/Ma2', type: 'Learning Walk',
+      behaviour: 'Effective', questioning: 'Expert', marking: null,
+      behaviourNotes: 'Pupils were engaged and behaviour for learning was good. Praise was used consistently, and a brief disruption was managed calmly using the warning system. Transitions between tasks were smooth.',
+      questioningNotes: 'Questioning was exceptional — it drove the lesson forward and promoted genuine higher-order thinking. Mr Ahmed built on pupil responses with Socratic follow-ups that challenged assumptions. Pupils began asking their own questions during the discussion.',
+      markingNotes: null },
+
+    // Ms R. Clarke – Science
+    { teacher: 'Ms R. Clarke', observer: 'Ms L. Richardson', subject: 'Science', year: 'Y11', cls: '11/Sc3', type: 'Learning Walk',
+      behaviour: 'Expert', questioning: 'Expert', marking: null,
+      behaviourNotes: 'The classroom culture is exemplary. Pupils showed mutual respect, intellectual curiosity, and resilience when tackling a challenging practical. Behaviour management was invisible — expectations are deeply embedded.',
+      questioningNotes: 'Questioning was outstanding and drove the entire lesson. Ms Clarke used Socratic questioning to challenge assumptions about reaction rates. Pupils were asking each other probing questions by mid-lesson.',
+      markingNotes: null },
+    { teacher: 'Ms R. Clarke', observer: 'Mr T. Barker', subject: 'Science', year: 'Y10', cls: '10/Sc1', type: 'Learning Walk',
+      behaviour: 'Effective', questioning: 'Effective', marking: null,
+      behaviourNotes: 'Most pupils demonstrated positive attitudes to learning. Transitions between the practical and written tasks were mostly smooth. Ms Clarke used proactive strategies to maintain standards, including proximity and non-verbal cues.',
+      questioningNotes: 'Targeted questioning was used effectively to probe understanding of key concepts. Questions were differentiated, with higher-order questions directed at more confident learners. A no-hands-up approach increased participation.',
+      markingNotes: null },
+    { teacher: 'Ms R. Clarke', observer: 'Ms L. Richardson', subject: 'Science', year: 'Y11', cls: '11/Sc3', type: 'Book Look',
+      behaviour: null, questioning: null, marking: 'Expert',
+      behaviourNotes: null, questioningNotes: null,
+      markingNotes: 'Feedback is specific, actionable, and clearly linked to the GCSE assessment objectives. There is strong evidence of pupils acting on feedback — corrections and improvements are visible across multiple pieces of work.' },
+    { teacher: 'Ms R. Clarke', observer: 'Mr T. Barker', subject: 'Science', year: 'Y10', cls: '10/Sc1', type: 'Book Look',
+      behaviour: null, questioning: null, marking: 'Effective',
+      behaviourNotes: null, questioningNotes: null,
+      markingNotes: 'Marking identifies errors and provides areas for improvement. There is some evidence of pupils responding to feedback, though this is inconsistent. Frequency of marking is in line with the department policy.' },
+    { teacher: 'Ms R. Clarke', observer: 'Ms K. Patel', subject: 'Science', year: 'Y11', cls: '11/Sc3', type: 'Learning Walk',
+      behaviour: 'Expert', questioning: 'Effective', marking: null,
+      behaviourNotes: 'Pupils were highly motivated and self-regulating throughout. The classroom environment promotes curiosity — pupils were discussing findings with genuine enthusiasm. No behaviour management was needed.',
+      questioningNotes: 'Good use of questioning to check and deepen understanding. Questions were linked to learning objectives. Some cold calling was used, though there were moments where the same pupils dominated.',
+      markingNotes: null },
+    { teacher: 'Ms R. Clarke', observer: 'Ms K. Patel', subject: 'Science', year: 'Y10', cls: '10/Sc1', type: 'Learning Walk',
+      behaviour: 'Developing', questioning: 'Developing', marking: null,
+      behaviourNotes: 'There was a lack of consistent behaviour management during the practical. Praise was used but warnings were not always followed through. Several pupils were off-task during the written consolidation phase.',
+      questioningNotes: 'Questioning was limited and primarily used to check recall. Questions were mostly directed at willing participants. Little evidence of follow-up questioning or wait time.',
+      markingNotes: null },
+    { teacher: 'Ms R. Clarke', observer: 'Ms L. Richardson', subject: 'Science', year: 'Y11', cls: '11/Sc3', type: 'Book Look',
+      behaviour: null, questioning: null, marking: 'Developing',
+      behaviourNotes: null, questioningNotes: null,
+      markingNotes: 'Limited evidence of marking in this set of books. Where feedback has been given, it is generic rather than specific. There is little consistency in how marking is applied, and no evidence of pupils responding to feedback.' },
+
+    // Mrs J. Okonkwo – English
+    { teacher: 'Mrs J. Okonkwo', observer: 'Ms K. Patel', subject: 'English', year: 'Y8', cls: '8/En2', type: 'Learning Walk',
+      behaviour: 'Developing', questioning: 'Developing', marking: null,
+      behaviourNotes: 'Behaviour for learning was inconsistent. While some pupils were engaged, a significant number were off-task during the independent writing phase. Praise was used but not systematically, and low-level disruption was addressed reactively.',
+      questioningNotes: 'Questioning was limited and directed mainly at confident pupils who volunteered. Little evidence of targeted questioning to challenge or support specific learners. Questions focused on recall rather than deepening understanding.',
+      markingNotes: null },
+    { teacher: 'Mrs J. Okonkwo', observer: 'Ms L. Richardson', subject: 'English', year: 'Y10', cls: '10/En1', type: 'Learning Walk',
+      behaviour: 'Effective', questioning: 'Developing', marking: null,
+      behaviourNotes: 'Pupils were mostly engaged and behaving well. Clear sanctions were set at the start and referred to when needed. Praise reinforced positive behaviour, and the majority of pupils responded well to expectations.',
+      questioningNotes: 'Limited evidence of questioning being used to deepen understanding. Questions were mostly closed and aimed at checking comprehension rather than pushing analytical thinking. No cold calling or structured discussion techniques were observed.',
+      markingNotes: null },
+    { teacher: 'Mrs J. Okonkwo', observer: 'Mr T. Barker', subject: 'English', year: 'Y8', cls: '8/En2', type: 'Book Look',
+      behaviour: null, questioning: null, marking: 'Developing',
+      behaviourNotes: null, questioningNotes: null,
+      markingNotes: 'Limited evidence of regular marking or feedback in books. Where comments have been left, they tend to be brief and lack specificity. No evidence of pupils reading or acting on feedback. Marking frequency does not reflect the school marking policy.' },
+    { teacher: 'Mrs J. Okonkwo', observer: 'Ms L. Richardson', subject: 'English', year: 'Y10', cls: '10/En1', type: 'Book Look',
+      behaviour: null, questioning: null, marking: 'Effective',
+      behaviourNotes: null, questioningNotes: null,
+      markingNotes: 'Feedback identifies key areas for improvement, particularly around paragraph structure and use of quotations. Some evidence of pupils responding to feedback, with corrections visible in subsequent pieces.' },
+    { teacher: 'Mrs J. Okonkwo', observer: 'Ms K. Patel', subject: 'English', year: 'Y8', cls: '8/En2', type: 'Learning Walk',
+      behaviour: 'Effective', questioning: 'Effective', marking: null,
+      behaviourNotes: 'Behaviour was good overall. Pupils responded well to classroom routines. Praise was used effectively to encourage participation during group discussion. A minor disruption was dealt with quickly.',
+      questioningNotes: 'A range of questions was used to check understanding. Lollipop sticks ensured wider participation. Some follow-up questions were used to probe initial responses, though this could be more consistent.',
+      markingNotes: null },
+    { teacher: 'Mrs J. Okonkwo', observer: 'Mr T. Barker', subject: 'English', year: 'Y10', cls: '10/En1', type: 'Learning Walk',
+      behaviour: 'Developing', questioning: 'Effective', marking: null,
+      behaviourNotes: 'Behaviour for learning was inconsistent. While the opening was settled, several pupils became disengaged during extended writing. Warnings were given but sanctions not consistently applied.',
+      questioningNotes: 'Questioning was used well during whole-class discussion. Targeted questions challenged pupils to justify their interpretations. Cold calling was used effectively to involve quieter pupils.',
+      markingNotes: null },
+
+    // Mr P. Singh – History
+    { teacher: 'Mr P. Singh', observer: 'Ms L. Richardson', subject: 'History', year: 'Y9', cls: '9/Hi1', type: 'Learning Walk',
+      behaviour: 'Effective', questioning: 'Expert', marking: null,
+      behaviourNotes: 'Pupils were engaged and demonstrated positive attitudes throughout. Classroom routines are clearly established — pupils entered, collected books, and began the starter without prompting. Praise was used consistently.',
+      questioningNotes: 'Questioning was outstanding. Mr Singh used Socratic questioning to challenge assumptions about the causes of WWI. Pupils began debating with each other unprompted. Questions adapted in real time as a misconception about alliances emerged.',
+      markingNotes: null },
+    { teacher: 'Mr P. Singh', observer: 'Ms K. Patel', subject: 'History', year: 'Y7', cls: '7/Hi2', type: 'Learning Walk',
+      behaviour: 'Expert', questioning: 'Effective', marking: null,
+      behaviourNotes: 'Excellent behaviour for learning throughout. Pupils were highly motivated and showed genuine intellectual curiosity during source analysis. The classroom culture is inclusive — every pupil appeared confident to contribute.',
+      questioningNotes: 'Good use of questioning to check and deepen understanding. Questions were differentiated with scaffolded questions for less confident learners. Some follow-up probing was evident, though responses could have been pushed further at times.',
+      markingNotes: null },
+    { teacher: 'Mr P. Singh', observer: 'Mr T. Barker', subject: 'History', year: 'Y9', cls: '9/Hi1', type: 'Book Look',
+      behaviour: null, questioning: null, marking: 'Expert',
+      behaviourNotes: null, questioningNotes: null,
+      markingNotes: 'Feedback is specific, actionable, and clearly linked to historical skills being assessed. Strong evidence of pupils acting on feedback — extended writing shows clear improvement in source evaluation technique. Common errors around inference vs description were addressed.' },
+    { teacher: 'Mr P. Singh', observer: 'Ms L. Richardson', subject: 'History', year: 'Y7', cls: '7/Hi2', type: 'Book Look',
+      behaviour: null, questioning: null, marking: 'Effective',
+      behaviourNotes: null, questioningNotes: null,
+      markingNotes: 'Feedback identifies key areas for improvement and is linked to learning objectives. Some evidence of pupils responding, particularly around chronological accuracy. Marking frequency is consistent with department policy, though some comments could be more specific.' },
+    { teacher: 'Mr P. Singh', observer: 'Ms K. Patel', subject: 'History', year: 'Y9', cls: '9/Hi1', type: 'Learning Walk',
+      behaviour: 'Developing', questioning: 'Developing', marking: null,
+      behaviourNotes: 'Behaviour was inconsistent. While some pupils were engaged, a group at the back were off-task during the video clip and discussion. Praise was given but warnings not always followed through.',
+      questioningNotes: 'Questioning was limited and largely relied on volunteers. Questions were mostly recall-based. No evidence of cold calling or structured questioning techniques to broaden participation.',
+      markingNotes: null },
+    { teacher: 'Mr P. Singh', observer: 'Mr T. Barker', subject: 'History', year: 'Y7', cls: '7/Hi2', type: 'Learning Walk',
+      behaviour: 'Effective', questioning: 'Expert', marking: null,
+      behaviourNotes: 'Good behaviour for learning. Pupils were settled and responsive. Praise was used effectively to encourage contributions. One brief disruption was managed quickly using the warning system.',
+      questioningNotes: 'Questioning was a real strength. Mr Singh used cold calling, think-pair-share, and Socratic questioning to ensure all pupils were involved. He built on responses skilfully, and pupils began posing their own questions about source reliability.' },
+  ];
+
+
+  const gradeColors = { Developing: '#FFF3C9', Effective: '#E8F6D3', Expert: '#D2F2F1' };
+  const grades = ['Developing', 'Effective', 'Expert'];
+
+  function renderChart() {
+    const subjectF = document.getElementById('filter-subject').value;
+    const yearF = document.getElementById('filter-year').value;
+    const typeF = document.getElementById('filter-type').value;
+    const teacherF = document.getElementById('filter-teacher').value;
+
+    const filtered = observations.filter(o =>
+      (!subjectF || o.subject === subjectF) &&
+      (!yearF || o.year === yearF) &&
+      (!typeF || o.type === typeF) &&
+      (!teacherF || o.teacher === teacherF)
+    );
+
+    const strands = ['behaviour', 'questioning', 'marking'];
+    const strandLabels = { behaviour: 'Behaviour', questioning: 'Questioning', marking: 'Marking & Feedback' };
+
+    const container = document.getElementById('chart-container');
+    container.innerHTML = '';
+
+    strands.forEach(strand => {
+      const values = filtered.map(o => o[strand]).filter(Boolean);
+      const total = values.length;
+
+      const row = document.createElement('div');
+      row.className = 'chart-row';
+
+      const label = document.createElement('span');
+      label.className = 'chart-label';
+      label.textContent = strandLabels[strand];
+      row.appendChild(label);
+
+      const track = document.createElement('div');
+      track.className = 'chart-bar-track';
+
+      if (total === 0) {
+        track.innerHTML = '<div style="flex:1;background:#f0f0f0;height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;color:#999;">No data</div>';
+      } else {
+        grades.forEach(g => {
+          const count = values.filter(v => v === g).length;
+          if (count > 0) {
+            const seg = document.createElement('div');
+            seg.className = 'chart-seg';
+            seg.style.width = ((count / total) * 100) + '%';
+            seg.style.background = gradeColors[g];
+            seg.style.transition = 'width 0.3s ease';
+            seg.title = g + ': ' + count + '/' + total + ' (' + Math.round((count / total) * 100) + '%)';
+            track.appendChild(seg);
+          }
+        });
+      }
+
+      row.appendChild(track);
+      container.appendChild(row);
+    });
+
+    document.getElementById('chart-count').textContent = 'Based on ' + filtered.length + ' observation' + (filtered.length !== 1 ? 's' : '');
+
+    // Render table with pagination
+    lastFiltered = filtered;
+    currentPage = 1;
+    renderTable();
+  }
+
+  let lastFiltered = [];
+  let currentPage = 1;
+  const PAGE_SIZE = 10;
+
+  function renderTable() {
+    const filtered = lastFiltered;
+    const tbody = document.getElementById('obs-table-body');
+    tbody.innerHTML = '';
+    function badge(val) {
+      if (!val) return '<span class="grade-badge na" data-tip="No data"></span>';
+      const cls = val.toLowerCase();
+      return '<span class="grade-badge ' + cls + '" data-tip="' + val + '"></span>';
+    }
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+    pageItems.forEach(o => {
+      const obsIdx = observations.indexOf(o);
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + o.teacher + '</td>' +
+        '<td>' + o.observer + '</td>' +
+        '<td>' + o.subject + '</td>' +
+        '<td>' + o.year + '</td>' +
+        '<td>' + badge(o.behaviour) + '</td>' +
+        '<td>' + badge(o.questioning) + '</td>' +
+        '<td>' + badge(o.marking) + '</td>' +
+        '<td><button class="view-btn" title="View observation" onclick="loadObservation(' + obsIdx + ')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></td>';
+      tbody.appendChild(tr);
+    });
+
+    // Render pagination
+    const pagDiv = document.getElementById('pagination');
+    pagDiv.innerHTML = '';
+    if (totalPages <= 1) return;
+
+    const prevBtn = document.createElement('button');
+    prevBtn.className = 'page-btn';
+    prevBtn.textContent = '‹';
+    prevBtn.disabled = currentPage === 1;
+    prevBtn.onclick = () => { currentPage--; renderTable(); };
+    pagDiv.appendChild(prevBtn);
+
+    for (let i = 1; i <= totalPages; i++) {
+      const btn = document.createElement('button');
+      btn.className = 'page-btn' + (i === currentPage ? ' active' : '');
+      btn.textContent = i;
+      btn.onclick = () => { currentPage = i; renderTable(); };
+      pagDiv.appendChild(btn);
+    }
+
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'page-btn';
+    nextBtn.textContent = '›';
+    nextBtn.disabled = currentPage === totalPages;
+    nextBtn.onclick = () => { currentPage++; renderTable(); };
+    pagDiv.appendChild(nextBtn);
+  }
+
+  // Wire up filters
+  ['filter-subject', 'filter-year', 'filter-type', 'filter-teacher'].forEach(id => {
+    document.getElementById(id).addEventListener('change', renderChart);
+  });
+
+  // Load a saved observation into the observation view
+  let currentViewIdx = null;
+
+  function loadObservation(idx) {
+    currentViewIdx = idx;
+    const o = observations[idx];
+
+    // Set title and meta
+    document.getElementById('obs-title').textContent = o.type;
+    document.getElementById('obs-class-label').textContent = o.cls;
+    document.getElementById('obs-year-label').textContent = o.year;
+
+    // Set strand heading and prompts based on type
+    const pd = promptData[o.type];
+    document.getElementById('strand-heading').textContent = pd.strand;
+    const ul = document.getElementById('prompt-questions');
+    ul.innerHTML = pd.questions.map(q => '<li>' + q + '</li>').join('');
+
+    // Set behaviour/marking grade pill
+    const mainGrade = o.type === 'Book Look' ? o.marking : o.behaviour;
+    const mainPills = document.querySelector('#observation-view .strand-card:first-of-type .rating-pills');
+    if (mainPills) {
+      mainPills.querySelectorAll('.pill').forEach(p => {
+        p.classList.toggle('selected', p.textContent === mainGrade);
+      });
+    }
+
+    // Set behaviour/marking notes in the editor
+    const mainNotes = o.type === 'Book Look' ? o.markingNotes : o.behaviourNotes;
+    document.getElementById('rich-editor').innerHTML = mainNotes || '';
+
+    // Show/hide questioning card and populate
+    const qCard = document.getElementById('questioning-card');
+    if (o.type === 'Learning Walk') {
+      qCard.style.display = 'block';
+      // Set questioning grade
+      const qPills = qCard.querySelectorAll('.pill');
+      qPills.forEach(p => {
+        p.classList.toggle('selected', p.textContent === o.questioning);
+      });
+      // Set questioning notes
+      document.getElementById('rich-editor-q').innerHTML = o.questioningNotes || '';
+    } else {
+      qCard.style.display = 'none';
+    }
+
+    // Collapse the matrix
+    document.getElementById('matrix-body').classList.remove('open');
+    document.getElementById('matrix-chevron').classList.remove('open');
+
+    // Published observations only show delete
+    setObsButtons(true);
+
+    showPage('observation');
+  }
+
+  // Initial render
+  renderChart();
+
+  // Open Start Observation modal on load
+  modal.classList.add('open');
+</script>
+</body>
+</html>
