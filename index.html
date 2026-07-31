@@ -128,6 +128,14 @@
     background: #fff; border: 1px solid #ddd; border-radius: 3px;
     padding: 16px 18px;
   }
+  .strand-header {
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; user-select: none;
+  }
+  .strand-header h4 { font-size: 13px; font-weight: 600; margin: 0; }
+  .strand-chevron { font-size: 10px; color: #888; transition: transform .2s; }
+  .strand-body { display: none; margin-top: 12px; }
+  .strand-body.open { display: block; }
   .behaviour-section { }
   .behaviour-section h4 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
   .rating-pills { display: flex; gap: 6px; margin-bottom: 10px; }
@@ -157,7 +165,16 @@
     border-radius: 2px; cursor: pointer; font-size: 12px;
   }
 
-  .prompt-questions { margin-top: 14px; padding-left: 18px; font-size: 12.5px; color: #555; line-height: 1.8; }
+  .prompt-questions { margin-top: 0; padding-left: 18px; font-size: 12.5px; color: #555; line-height: 1.8; display: none; }
+
+  .help-toggle {
+    display: flex; align-items: center; gap: 6px; margin-top: 14px;
+    cursor: pointer; user-select: none; font-size: 12px; color: #888;
+  }
+  .help-toggle-label { font-weight: 500; }
+  .help-chevron { font-size: 10px; transition: transform .2s; }
+  .help-toggle.open .help-chevron { transform: rotate(90deg); }
+  .help-toggle.open + .prompt-questions { display: block; margin-top: 8px; }
 
   /* Modal overlay */
   .modal-overlay {
@@ -366,7 +383,7 @@
         <div class="analysis-filters">
           <select class="filter-select" id="filter-subject"><option value="">All Subjects</option><option value="Maths">Maths</option><option value="Science">Science</option><option value="English">English</option><option value="History">History</option></select>
           <select class="filter-select" id="filter-year"><option value="">All Year Groups</option><option value="Y7">Y7</option><option value="Y8">Y8</option><option value="Y9">Y9</option><option value="Y10">Y10</option><option value="Y11">Y11</option></select>
-          <select class="filter-select" id="filter-type"><option value="">All Observation Types</option><option value="Learning Walk">Learning Walk</option><option value="Book Look">Book Look</option></select>
+          <select class="filter-select" id="filter-type"><option value="">All Observation Types</option><option value="Book Look">Book Look</option><option value="In-Depth">In-Depth</option><option value="Learning Walk">Learning Walk</option></select>
           <select class="filter-select" id="filter-teacher"><option value="">All Teachers</option><option value="Mr D. Ahmed">Mr D. Ahmed</option><option value="Ms R. Clarke">Ms R. Clarke</option><option value="Mrs J. Okonkwo">Mrs J. Okonkwo</option><option value="Mr P. Singh">Mr P. Singh</option></select>
         </div>
 
@@ -390,6 +407,7 @@
                 <th>Observer</th>
                 <th>Subject</th>
                 <th>Year Group</th>
+                <th>Type</th>
                 <th>Behaviour</th>
                 <th>Questioning</th>
                 <th>Marking &amp; Feedback</th>
@@ -418,7 +436,7 @@
             <div class="obs-grid">
               <div class="obs-card">
                 <h3>Area of Strength</h3>
-                <ul>
+                <ul id="obs-strengths">
                   <li>Marking to develop KS5 independence</li>
                   <li>Probing each student to further challenge</li>
                   <li>Good differentiation that involved literacy support</li>
@@ -426,7 +444,7 @@
               </div>
               <div class="obs-card">
                 <h3>Action Steps</h3>
-                <ul>
+                <ul id="obs-actions">
                   <li>Writing, frame, or method to support pupils</li>
                   <li>Explicitly use and embed key scientific terminology</li>
                   <li>Increase pace of the lesson by modeling a question limit</li>
@@ -475,51 +493,103 @@
               </div>
 
               <div class="strand-card">
-                <div class="behaviour-section">
+                <div class="strand-header" onclick="toggleStrand(this)">
                   <h4 id="strand-heading">Behaviour</h4>
-                  <div class="rating-pills">
-                    <span class="pill" data-grade="developing">Developing</span>
-                    <span class="pill selected" data-grade="effective">Effective</span>
-                    <span class="pill" data-grade="expert">Expert</span>
-                  </div>
-                  <div class="text-toolbar">
-                    <button onmousedown="event.preventDefault()" onclick="applyFormat('bold', 'rich-editor')"><b>B</b></button>
-                    <button onmousedown="event.preventDefault()" onclick="applyFormat('italic', 'rich-editor')"><i>I</i></button>
-                    <button onmousedown="event.preventDefault()" onclick="applyFormat('underline', 'rich-editor')"><u>U</u></button>
-                    <button id="bullet-btn" onmousedown="event.preventDefault()" onclick="toggleBulletMode('rich-editor')" style="display:flex;align-items:center;justify-content:center"><svg width="14" height="12" viewBox="0 0 14 12"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="6" r="1.5"/><rect x="5" y="5" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="10" r="1.5"/><rect x="5" y="9" width="9" height="2" rx="0.5"/></svg></button>
-                  </div>
-                  <div class="text-area" id="rich-editor" contenteditable="true" role="textbox" data-placeholder="Add notes..."></div>
+                  <span class="strand-chevron">▼</span>
                 </div>
-                <ul class="prompt-questions" id="prompt-questions">
-                  <li>Are pupils engaged, focused, and on task for the majority of the lesson?</li>
-                  <li>Does the teacher address low-level disruption quickly and consistently, without interrupting the flow of learning?</li>
-                  <li>Are classroom routines and expectations clearly established and understood by pupils?</li>
-                  <li>Does the culture of the classroom reflect the wider school's behaviour policy and values?</li>
-                </ul>
+                <div class="strand-body open">
+                  <div class="behaviour-section">
+                    <div class="rating-pills">
+                      <span class="pill" data-grade="developing">Developing</span>
+                      <span class="pill selected" data-grade="effective">Effective</span>
+                      <span class="pill" data-grade="expert">Expert</span>
+                    </div>
+                    <div class="text-toolbar">
+                      <button onmousedown="event.preventDefault()" onclick="applyFormat('bold', 'rich-editor')"><b>B</b></button>
+                      <button onmousedown="event.preventDefault()" onclick="applyFormat('italic', 'rich-editor')"><i>I</i></button>
+                      <button onmousedown="event.preventDefault()" onclick="applyFormat('underline', 'rich-editor')"><u>U</u></button>
+                      <button id="bullet-btn" onmousedown="event.preventDefault()" onclick="toggleBulletMode('rich-editor')" style="display:flex;align-items:center;justify-content:center"><svg width="14" height="12" viewBox="0 0 14 12"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="6" r="1.5"/><rect x="5" y="5" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="10" r="1.5"/><rect x="5" y="9" width="9" height="2" rx="0.5"/></svg></button>
+                    </div>
+                    <div class="text-area" id="rich-editor" contenteditable="true" role="textbox" data-placeholder="Add notes..."></div>
+                  </div>
+                  <div class="help-toggle" onclick="event.stopPropagation(); this.classList.toggle('open')">
+                    <span class="help-toggle-label">Help text</span>
+                    <span class="help-chevron">▶</span>
+                  </div>
+                  <ul class="prompt-questions" id="prompt-questions">
+                    <li>Are pupils engaged, focused, and on task for the majority of the lesson?</li>
+                    <li>Does the teacher address low-level disruption quickly and consistently, without interrupting the flow of learning?</li>
+                    <li>Are classroom routines and expectations clearly established and understood by pupils?</li>
+                    <li>Does the culture of the classroom reflect the wider school's behaviour policy and values?</li>
+                  </ul>
+                </div>
               </div>
 
               <div class="strand-card" id="questioning-card" style="display:none; margin-top: 16px;">
-                <div class="behaviour-section">
+                <div class="strand-header" onclick="toggleStrand(this)">
                   <h4>Questioning</h4>
-                  <div class="rating-pills">
-                    <span class="pill" data-grade="developing">Developing</span>
-                    <span class="pill" data-grade="effective">Effective</span>
-                    <span class="pill" data-grade="expert">Expert</span>
-                  </div>
-                  <div class="text-toolbar">
-                    <button onmousedown="event.preventDefault()" onclick="applyFormat('bold', 'rich-editor-q')"><b>B</b></button>
-                    <button onmousedown="event.preventDefault()" onclick="applyFormat('italic', 'rich-editor-q')"><i>I</i></button>
-                    <button onmousedown="event.preventDefault()" onclick="applyFormat('underline', 'rich-editor-q')"><u>U</u></button>
-                    <button onmousedown="event.preventDefault()" onclick="toggleBulletMode('rich-editor-q')" style="display:flex;align-items:center;justify-content:center"><svg width="14" height="12" viewBox="0 0 14 12"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="6" r="1.5"/><rect x="5" y="5" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="10" r="1.5"/><rect x="5" y="9" width="9" height="2" rx="0.5"/></svg></button>
-                  </div>
-                  <div class="text-area" id="rich-editor-q" contenteditable="true" role="textbox" data-placeholder="Add notes..."></div>
+                  <span class="strand-chevron">▼</span>
                 </div>
-                <ul class="prompt-questions">
-                  <li>Is questioning distributed across the class, or directed only at confident or willing participants?</li>
-                  <li>Are questions used to probe and deepen understanding, or primarily to check recall?</li>
-                  <li>Does the teacher adapt their questioning in response to pupil answers, using follow-up questions to push thinking further?</li>
-                  <li>Are questioning techniques such as cold calling, or wait time being used to keep all learners actively engaged?</li>
-                </ul>
+                <div class="strand-body open">
+                  <div class="behaviour-section">
+                    <div class="rating-pills">
+                      <span class="pill" data-grade="developing">Developing</span>
+                      <span class="pill" data-grade="effective">Effective</span>
+                      <span class="pill" data-grade="expert">Expert</span>
+                    </div>
+                    <div class="text-toolbar">
+                      <button onmousedown="event.preventDefault()" onclick="applyFormat('bold', 'rich-editor-q')"><b>B</b></button>
+                      <button onmousedown="event.preventDefault()" onclick="applyFormat('italic', 'rich-editor-q')"><i>I</i></button>
+                      <button onmousedown="event.preventDefault()" onclick="applyFormat('underline', 'rich-editor-q')"><u>U</u></button>
+                      <button onmousedown="event.preventDefault()" onclick="toggleBulletMode('rich-editor-q')" style="display:flex;align-items:center;justify-content:center"><svg width="14" height="12" viewBox="0 0 14 12"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="6" r="1.5"/><rect x="5" y="5" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="10" r="1.5"/><rect x="5" y="9" width="9" height="2" rx="0.5"/></svg></button>
+                    </div>
+                    <div class="text-area" id="rich-editor-q" contenteditable="true" role="textbox" data-placeholder="Add notes..."></div>
+                  </div>
+                  <div class="help-toggle" onclick="event.stopPropagation(); this.classList.toggle('open')">
+                    <span class="help-toggle-label">Help text</span>
+                    <span class="help-chevron">▶</span>
+                  </div>
+                  <ul class="prompt-questions">
+                    <li>Is questioning distributed across the class, or directed only at confident or willing participants?</li>
+                    <li>Are questions used to probe and deepen understanding, or primarily to check recall?</li>
+                    <li>Does the teacher adapt their questioning in response to pupil answers, using follow-up questions to push thinking further?</li>
+                    <li>Are questioning techniques such as cold calling, or wait time being used to keep all learners actively engaged?</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="strand-card" id="marking-card" style="display:none; margin-top: 16px;">
+                <div class="strand-header" onclick="toggleStrand(this)">
+                  <h4>Marking & Feedback</h4>
+                  <span class="strand-chevron">▼</span>
+                </div>
+                <div class="strand-body open">
+                  <div class="behaviour-section">
+                    <div class="rating-pills">
+                      <span class="pill" data-grade="developing">Developing</span>
+                      <span class="pill" data-grade="effective">Effective</span>
+                      <span class="pill" data-grade="expert">Expert</span>
+                    </div>
+                    <div class="text-toolbar">
+                      <button onmousedown="event.preventDefault()" onclick="applyFormat('bold', 'rich-editor-m')"><b>B</b></button>
+                      <button onmousedown="event.preventDefault()" onclick="applyFormat('italic', 'rich-editor-m')"><i>I</i></button>
+                      <button onmousedown="event.preventDefault()" onclick="applyFormat('underline', 'rich-editor-m')"><u>U</u></button>
+                      <button onmousedown="event.preventDefault()" onclick="toggleBulletMode('rich-editor-m')" style="display:flex;align-items:center;justify-content:center"><svg width="14" height="12" viewBox="0 0 14 12"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="6" r="1.5"/><rect x="5" y="5" width="9" height="2" rx="0.5"/><circle cx="1.5" cy="10" r="1.5"/><rect x="5" y="9" width="9" height="2" rx="0.5"/></svg></button>
+                    </div>
+                    <div class="text-area" id="rich-editor-m" contenteditable="true" role="textbox" data-placeholder="Add notes..."></div>
+                  </div>
+                  <div class="help-toggle" onclick="event.stopPropagation(); this.classList.toggle('open')">
+                    <span class="help-toggle-label">Help text</span>
+                    <span class="help-chevron">▶</span>
+                  </div>
+                  <ul class="prompt-questions">
+                    <li>Are targets and next steps specific, actionable, and linked to learning objectives?</li>
+                    <li>Is there evidence that students have read, understood, and acted on written feedback?</li>
+                    <li>Does the quality and frequency of marking reflect the school's marking policy?</li>
+                    <li>Is feedback differentiated to meet the needs of individual students?</li>
+                    <li>Are common misconceptions or errors identified and addressed in written comments?</li>
+                  </ul>
+                </div>
               </div>
             </div>
           </div>
@@ -553,6 +623,7 @@
       <select id="type-select">
         <option value="">Select type…</option>
         <option value="Book Look">Book Look</option>
+        <option value="In-Depth">In-Depth</option>
         <option value="Learning Walk">Learning Walk</option>
       </select>
     </div>
@@ -673,6 +744,14 @@
     document.getElementById('matrix-chevron').classList.toggle('open');
   }
 
+  // Strand expand/collapse
+  function toggleStrand(header) {
+    const body = header.nextElementSibling;
+    body.classList.toggle('open');
+    const chev = header.querySelector('.strand-chevron');
+    chev.textContent = body.classList.contains('open') ? '▼' : '▶';
+  }
+
   // Rich text formatting
   function applyFormat(cmd, editorId) {
     const editor = document.getElementById(editorId || 'rich-editor');
@@ -779,6 +858,7 @@
   }
   document.getElementById('rich-editor').addEventListener('keydown', handleBulletEnter);
   document.getElementById('rich-editor-q').addEventListener('keydown', handleBulletEnter);
+  document.getElementById('rich-editor-m').addEventListener('keydown', handleBulletEnter);
 
   // Toast helper
   function showToast(msg, clickable) {
@@ -827,23 +907,43 @@
   document.querySelector('.btn-publish').addEventListener('click', () => {
     showConfirm('Are you sure you want to publish this observation?', 'publish', () => {
       if (currentNewObs) {
-        // Read grades from the form
-        const mainPills = document.querySelector('#observation-view .strand-card:not(#questioning-card) .rating-pills');
+        const t = currentNewObs.type;
+        const hasB = t === 'Learning Walk' || t === 'In-Depth';
+        const hasQ = t === 'Learning Walk' || t === 'In-Depth';
+        const hasM = t === 'Book Look' || t === 'In-Depth';
+
+        // Read behaviour grade (first strand card)
+        const mainPills = document.querySelector('#observation-view .strand-card:not(#questioning-card):not(#marking-card) .rating-pills');
         const mainSelected = mainPills ? mainPills.querySelector('.pill.selected') : null;
         const mainGrade = mainSelected ? mainSelected.textContent : null;
 
+        // Read questioning grade
         let qGrade = null;
-        if (currentNewObs.type === 'Learning Walk') {
+        if (hasQ) {
           const qPills = document.querySelector('#questioning-card .rating-pills');
           const qSelected = qPills ? qPills.querySelector('.pill.selected') : null;
           qGrade = qSelected ? qSelected.textContent : null;
         }
 
+        // Read marking grade
+        let mGrade = null;
+        if (hasM && t === 'In-Depth') {
+          const mPills = document.querySelector('#marking-card .rating-pills');
+          const mSelected = mPills ? mPills.querySelector('.pill.selected') : null;
+          mGrade = mSelected ? mSelected.textContent : null;
+        } else if (t === 'Book Look') {
+          mGrade = mainGrade;
+        }
+
         // Read notes
         const mainNotes = document.getElementById('rich-editor').innerText.trim() || null;
-        const qNotes = currentNewObs.type === 'Learning Walk'
-          ? (document.getElementById('rich-editor-q').innerText.trim() || null)
-          : null;
+        const qNotes = hasQ ? (document.getElementById('rich-editor-q').innerText.trim() || null) : null;
+        let mNotes = null;
+        if (t === 'In-Depth') {
+          mNotes = document.getElementById('rich-editor-m').innerText.trim() || null;
+        } else if (t === 'Book Look') {
+          mNotes = mainNotes;
+        }
 
         const newObs = {
           teacher: currentNewObs.teacher,
@@ -852,12 +952,12 @@
           year: currentNewObs.year,
           cls: currentNewObs.cls,
           type: currentNewObs.type,
-          behaviour: currentNewObs.type === 'Learning Walk' ? mainGrade : null,
+          behaviour: hasB ? mainGrade : null,
           questioning: qGrade,
-          marking: currentNewObs.type === 'Book Look' ? mainGrade : null,
-          behaviourNotes: currentNewObs.type === 'Learning Walk' ? mainNotes : null,
+          marking: t === 'In-Depth' ? mGrade : (t === 'Book Look' ? mainGrade : null),
+          behaviourNotes: hasB ? mainNotes : null,
           questioningNotes: qNotes,
-          markingNotes: currentNewObs.type === 'Book Look' ? mainNotes : null
+          markingNotes: mNotes
         };
 
         observations.unshift(newObs);
@@ -898,6 +998,15 @@
         'Is feedback differentiated to meet the needs of individual students?',
         'Are common misconceptions or errors identified and addressed in written comments?'
       ]
+    },
+    'In-Depth': {
+      strand: 'Behaviour',
+      questions: [
+        'Are pupils engaged, focused, and on task for the majority of the lesson?',
+        'Does the teacher address low-level disruption quickly and consistently, without interrupting the flow of learning?',
+        'Are classroom routines and expectations clearly established and understood by pupils?',
+        'Does the culture of the classroom reflect the wider school\'s behaviour policy and values?'
+      ]
     }
   };
 
@@ -905,6 +1014,14 @@
   function setObsButtons(isPublished) {
     document.querySelector('.btn-save').style.display = isPublished ? 'none' : '';
     document.querySelector('.btn-publish').style.display = isPublished ? 'none' : '';
+  }
+
+  function setTeacherFeedback(teacherName) {
+    const fb = teacherFeedback[teacherName];
+    if (fb) {
+      document.getElementById('obs-strengths').innerHTML = fb.strengths.map(s => '<li>' + s + '</li>').join('');
+      document.getElementById('obs-actions').innerHTML = fb.actions.map(a => '<li>' + a + '</li>').join('');
+    }
   }
 
   // Track current new observation context
@@ -916,6 +1033,57 @@
     "Ms R. Clarke – Science": { name: "Ms R. Clarke", subject: "Science" },
     "Mrs J. Okonkwo – English": { name: "Mrs J. Okonkwo", subject: "English" },
     "Mr P. Singh – History": { name: "Mr P. Singh", subject: "History" }
+  };
+
+  const teacherFeedback = {
+    "Mr D. Ahmed": {
+      strengths: [
+        'Strong use of questioning to extend mathematical reasoning',
+        'Effective use of praise to reinforce positive behaviour',
+        'Clear modelling of worked examples to support understanding'
+      ],
+      actions: [
+        'Use cold calling more consistently to broaden participation',
+        'Increase wait time after posing questions to allow deeper thinking',
+        'Develop more targeted written feedback with specific next steps'
+      ]
+    },
+    "Ms R. Clarke": {
+      strengths: [
+        'Excellent classroom culture that promotes curiosity and resilience',
+        'Highly effective use of Socratic questioning during practicals',
+        'Detailed and actionable marking linked to GCSE assessment objectives'
+      ],
+      actions: [
+        'Ensure consistent behaviour management across all year groups',
+        'Use structured discussion techniques to avoid same pupils dominating',
+        'Increase frequency of marking in lower year group books'
+      ]
+    },
+    "Mrs J. Okonkwo": {
+      strengths: [
+        'Good use of group discussion to develop oracy skills',
+        'Effective use of lollipop sticks to widen participation',
+        'Clear learning objectives shared and revisited with pupils'
+      ],
+      actions: [
+        'Apply the school behaviour policy more consistently during extended tasks',
+        'Develop questioning beyond recall to include analysis and evaluation',
+        'Increase specificity of written feedback with actionable next steps'
+      ]
+    },
+    "Mr P. Singh": {
+      strengths: [
+        'Outstanding use of Socratic questioning to challenge assumptions',
+        'Well-established classroom routines that maximise learning time',
+        'Specific and actionable marking that drives pupil improvement'
+      ],
+      actions: [
+        'Ensure cold calling is used consistently to avoid reliance on volunteers',
+        'Address inconsistent behaviour management in certain classes',
+        'Scaffold questioning further for less confident learners'
+      ]
+    }
   };
 
   // Start observation
@@ -941,10 +1109,12 @@
     // Clear editors and reset pills for new observation
     document.getElementById('rich-editor').innerHTML = '';
     if (document.getElementById('rich-editor-q')) document.getElementById('rich-editor-q').innerHTML = '';
+    if (document.getElementById('rich-editor-m')) document.getElementById('rich-editor-m').innerHTML = '';
     document.querySelectorAll('#observation-view .strand-card .pill').forEach(p => p.classList.remove('selected'));
 
     // New observations show all buttons
     setObsButtons(false);
+    setTeacherFeedback(teacherInfo.name);
 
     // Swap strand and prompts based on type
     const pd = promptData[type];
@@ -953,7 +1123,8 @@
     ul.innerHTML = pd.questions.map(q => '<li>' + q + '</li>').join('');
 
     // Show/hide questioning card based on type
-    document.getElementById('questioning-card').style.display = type === 'Learning Walk' ? 'block' : 'none';
+    document.getElementById('questioning-card').style.display = (type === 'Learning Walk' || type === 'In-Depth') ? 'block' : 'none';
+    document.getElementById('marking-card').style.display = type === 'In-Depth' ? 'block' : 'none';
 
     showPage('observation');
     modal.classList.remove('open');
@@ -1083,6 +1254,28 @@
       behaviour: 'Effective', questioning: 'Expert', marking: null,
       behaviourNotes: 'Good behaviour for learning. Pupils were settled and responsive. Praise was used effectively to encourage contributions. One brief disruption was managed quickly using the warning system.',
       questioningNotes: 'Questioning was a real strength. Mr Singh used cold calling, think-pair-share, and Socratic questioning to ensure all pupils were involved. He built on responses skilfully, and pupils began posing their own questions about source reliability.' },
+
+    // In-Depth observations
+    { teacher: 'Mr D. Ahmed', observer: 'Ms L. Richardson', subject: 'Maths', year: 'Y11', cls: '11/Ma2', type: 'In-Depth',
+      behaviour: 'Effective', questioning: 'Expert', marking: 'Effective',
+      behaviourNotes: 'Pupils were engaged throughout and responded well to clear expectations. Praise was used consistently. One low-level disruption was handled calmly using the school\'s warning system without interrupting the flow of the lesson.',
+      questioningNotes: 'Questioning was a real strength. Mr Ahmed used a range of techniques including cold calling and Socratic follow-ups that challenged pupils to justify their reasoning. Pupils began questioning each other\'s approaches to problem-solving unprompted.',
+      markingNotes: 'Feedback in books identifies key errors and provides clear next steps. There is evidence of pupils responding to feedback, particularly around showing working in multi-step problems. Marking frequency is consistent with the department policy.' },
+    { teacher: 'Ms R. Clarke', observer: 'Ms K. Patel', subject: 'Science', year: 'Y11', cls: '11/Sc3', type: 'In-Depth',
+      behaviour: 'Expert', questioning: 'Expert', marking: 'Expert',
+      behaviourNotes: 'Outstanding classroom culture. Pupils demonstrated intellectual curiosity, resilience, and mutual respect throughout the practical and written tasks. Behaviour management was invisible — expectations are deeply embedded.',
+      questioningNotes: 'Questioning drove the entire lesson. Ms Clarke used Socratic questioning to challenge assumptions about experimental variables. By mid-lesson, pupils were posing their own hypotheses and questioning each other\'s conclusions.',
+      markingNotes: 'Feedback is highly specific and actionable, clearly linked to GCSE assessment objectives. There is strong evidence of pupils acting on feedback across multiple pieces of work. Misconceptions around controlled variables were identified and addressed through detailed annotations.' },
+    { teacher: 'Mrs J. Okonkwo', observer: 'Mr T. Barker', subject: 'English', year: 'Y10', cls: '10/En1', type: 'In-Depth',
+      behaviour: 'Developing', questioning: 'Effective', marking: 'Developing',
+      behaviourNotes: 'Behaviour was inconsistent during this lesson. While the opening was settled, several pupils became disengaged during the extended writing task. Warnings were given but not consistently followed through, and low-level chatter persisted at the back of the room.',
+      questioningNotes: 'Questioning was used well during the whole-class discussion. Targeted questions challenged pupils to justify their interpretations of the character\'s motives. Cold calling was used effectively to bring quieter pupils into the discussion.',
+      markingNotes: 'There is limited evidence of regular marking in this set of books. Where feedback has been given, it tends to be brief and lacks specificity about how to improve. There is little evidence of pupils acting on the comments provided.' },
+    { teacher: 'Mr P. Singh', observer: 'Ms L. Richardson', subject: 'History', year: 'Y9', cls: '9/Hi1', type: 'In-Depth',
+      behaviour: 'Effective', questioning: 'Effective', marking: 'Expert',
+      behaviourNotes: 'Pupils were engaged and demonstrated positive attitudes to learning. Routines are clearly established and transitions between tasks were smooth. Praise was used consistently to reinforce effort and contributions during discussion.',
+      questioningNotes: 'Good use of targeted questioning to deepen understanding. Questions were differentiated, with scaffolded prompts for less confident learners and extension questions for higher attainers. Some cold calling was used, though the same pupils still dominated at times.',
+      markingNotes: 'Feedback is specific, actionable, and clearly linked to the historical skills being assessed. Extended writing pieces show clear improvement in source evaluation over the half-term. Common errors around inference versus description were identified and addressed through detailed written comments.' },
   ];
 
 
@@ -1179,6 +1372,7 @@
         '<td>' + o.observer + '</td>' +
         '<td>' + o.subject + '</td>' +
         '<td>' + o.year + '</td>' +
+        '<td>' + o.type + '</td>' +
         '<td>' + badge(o.behaviour) + '</td>' +
         '<td>' + badge(o.questioning) + '</td>' +
         '<td>' + badge(o.marking) + '</td>' +
@@ -1230,6 +1424,7 @@
     document.getElementById('obs-title').textContent = o.type;
     document.getElementById('obs-class-label').textContent = o.cls;
     document.getElementById('obs-year-label').textContent = o.year;
+    setTeacherFeedback(o.teacher);
 
     // Set strand heading and prompts based on type
     const pd = promptData[o.type];
@@ -1239,7 +1434,7 @@
 
     // Set behaviour/marking grade pill
     const mainGrade = o.type === 'Book Look' ? o.marking : o.behaviour;
-    const mainPills = document.querySelector('#observation-view .strand-card:first-of-type .rating-pills');
+    const mainPills = document.querySelector('#observation-view .strand-card:not(#questioning-card):not(#marking-card) .rating-pills');
     if (mainPills) {
       mainPills.querySelectorAll('.pill').forEach(p => {
         p.classList.toggle('selected', p.textContent === mainGrade);
@@ -1252,17 +1447,28 @@
 
     // Show/hide questioning card and populate
     const qCard = document.getElementById('questioning-card');
-    if (o.type === 'Learning Walk') {
+    if (o.type === 'Learning Walk' || o.type === 'In-Depth') {
       qCard.style.display = 'block';
-      // Set questioning grade
       const qPills = qCard.querySelectorAll('.pill');
       qPills.forEach(p => {
         p.classList.toggle('selected', p.textContent === o.questioning);
       });
-      // Set questioning notes
       document.getElementById('rich-editor-q').innerHTML = o.questioningNotes || '';
     } else {
       qCard.style.display = 'none';
+    }
+
+    // Show/hide marking card and populate
+    const mCard = document.getElementById('marking-card');
+    if (o.type === 'In-Depth') {
+      mCard.style.display = 'block';
+      const mPills = mCard.querySelectorAll('.pill');
+      mPills.forEach(p => {
+        p.classList.toggle('selected', p.textContent === o.marking);
+      });
+      document.getElementById('rich-editor-m').innerHTML = o.markingNotes || '';
+    } else {
+      mCard.style.display = 'none';
     }
 
     // Collapse the matrix
